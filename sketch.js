@@ -59,7 +59,8 @@ const LOOK_COUNT = 3;
 // A spawned heart reveals as one of LOOK_COUNT + 1 outcomes: one of the
 // positive profiles, or the hater. 0.25 = a 1-in-4 chance.
 const HATER_SPAWN_CHANCE = 0.25;
-const BUILD_ID = 'v37';
+const LEADER_BANNER_HEIGHT = 44;
+const BUILD_ID = 'v38';
 
 const COLORS = [
   { name: 'red', rgb: [220, 40, 40] },
@@ -78,6 +79,7 @@ let goodPfps = [];
 let heartImg;
 let haterImg;
 let mapImg;
+let crownImg;
 
 let cam;
 let camGfx;
@@ -181,6 +183,7 @@ async function loadAssets() {
   heartImg = await tryLoad('nh.png');
   haterImg = await tryLoad('badpfp.png');
   mapImg = await tryLoad('newmap.jpg');
+  crownImg = await tryLoad('crown.png');
   imageMode(CENTER);
 }
 
@@ -203,6 +206,7 @@ function draw() {
   drawWorld();
   pop();
   drawHud();
+  drawLeaderBanner();
   if (introVisible) drawIntro();
   else if (preChallengeVisible) drawPreChallenge();
   networkTick();
@@ -412,9 +416,9 @@ function drawFallbackHater(cx, cy, size) {
 }
 
 function drawHud() {
-  // While the find-color banner is up it owns the top of the screen,
-  // so the small status labels drop below it.
-  const topY = challenge.active ? CHALLENGE_BANNER_TOP + CHALLENGE_BANNER_HEIGHT + 8 : 10;
+  // While the find-color banner is up it owns the top of the screen, so
+  // the leaderboard and status labels stack below it.
+  const topY = hudStatusTop();
 
   noStroke();
   fill(20);
@@ -447,6 +451,85 @@ function drawHud() {
   textAlign(LEFT, BOTTOM);
   textSize(11);
   text('fps: ' + frameRate().toFixed(0) + '  build: ' + BUILD_ID, 12, height - 8);
+}
+
+function leaderBannerTop() {
+  // The challenge banner owns the very top while it is up.
+  return challenge.active ? CHALLENGE_BANNER_TOP + CHALLENGE_BANNER_HEIGHT + 8 : 10;
+}
+
+function hudStatusTop() {
+  return leaderBannerTop() + LEADER_BANNER_HEIGHT + 8;
+}
+
+// Region indices sharing the highest healthy-follower count. Empty when
+// nobody has a follower yet.
+function leadingRegions() {
+  const counts = [0, 1, 2, 3].map((r) => positiveCountInRegion(r));
+  const best = Math.max.apply(null, counts);
+  if (best === 0) return [];
+  const regions = [];
+  for (let r = 0; r < 4; r++) {
+    if (counts[r] === best) regions.push(r + 1);
+  }
+  return regions;
+}
+
+function leadingRegionLabel() {
+  const regions = leadingRegions();
+  if (!regions.length) return '—';
+  return (regions.length === 1 ? 'REGION ' : 'REGIONS ') + regions.join(' & ');
+}
+
+// Crown + "1st place: REGION N" centred at the top of the map. Both the
+// banner and the status labels are screen-space so every phone sees them.
+function drawLeaderBanner() {
+  const y = leaderBannerTop();
+  const label = '1st place: ' + leadingRegionLabel();
+
+  textStyle(BOLD);
+  textSize(15);
+  const crownSize = 30;
+  const gap = 8;
+  const pad = 14;
+  const chipW = pad + crownSize + gap + textWidth(label) + pad;
+  const chipH = LEADER_BANNER_HEIGHT;
+  const x = width / 2 - chipW / 2;
+
+  noStroke();
+  fill(0, 0, 0, 120);
+  rect(x, y, chipW, chipH, 12);
+
+  push();
+  imageMode(CENTER);
+  if (crownImg) {
+    image(crownImg, x + pad + crownSize / 2, y + chipH / 2, crownSize, crownSize);
+  } else {
+    drawFallbackCrown(x + pad + crownSize / 2, y + chipH / 2, crownSize);
+  }
+  pop();
+
+  fill(255, 232, 120);
+  textAlign(LEFT, CENTER);
+  text(label, x + pad + crownSize + gap, y + chipH / 2);
+  textStyle(NORMAL);
+  textAlign(CENTER, TOP);
+}
+
+function drawFallbackCrown(cx, cy, size) {
+  const w = size * 0.5;
+  const h = size * 0.45;
+  fill(255, 198, 38);
+  noStroke();
+  beginShape();
+  vertex(cx - w, cy + h * 0.5);
+  vertex(cx - w, cy - h * 0.5);
+  vertex(cx - w * 0.5, cy);
+  vertex(cx, cy - h * 0.8);
+  vertex(cx + w * 0.5, cy);
+  vertex(cx + w, cy - h * 0.5);
+  vertex(cx + w, cy + h * 0.5);
+  endShape(CLOSE);
 }
 
 // Shared dark instruction sheet: centred rows of text, an optional

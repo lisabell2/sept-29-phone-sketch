@@ -477,3 +477,10 @@ Scope delivered, per request: all 4 users add + remove sprites in only their own
 - Haters are excluded whether revealed or still disguised as hearts, and unrevealed hearts are excluded because they may still roll as a hater. Infected positives remain subtracted until cured.
 - No layout change: counts stay in the top-right corner. `BUILD_ID` → `'v37'`, `index.html` → `sketch.js?v=37`, bumped together.
 
+### Crown Leader Banner (v38)
+- Added `references/crown.png` (a transparent gold crown icon) and load it via `tryLoad('crown.png')`, with a drawn fallback crown if the image fails.
+- A screen-space banner now sits centred at the top of the map showing the crown plus `1st place: REGION N`, where `N` is the region with the highest healthy positive-follower count. Ties show as `REGIONS 1 & 3`; before anyone has a follower it shows `—`.
+- The banner is drawn after `drawHud()` and before the instruction sheets, so the entry/pre-challenge overlays still cover it. `leaderBannerTop()` pushes it below the colour-challenge banner when one is active, and `hudStatusTop()` moves the existing "Your Region" status lines down so nothing overlaps.
+- Counts come from `positiveCountInRegion()`, so haters, hearts, and infected profiles are excluded exactly as before.
+- `BUILD_ID` → `'v38'`, `index.html` → `sketch.js?v=38`, bumped together.
+
