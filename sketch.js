@@ -59,7 +59,7 @@ const LOOK_COUNT = 3;
 // A spawned heart reveals as one of LOOK_COUNT + 1 outcomes: one of the
 // positive profiles, or the hater. 0.25 = a 1-in-4 chance.
 const HATER_SPAWN_CHANCE = 0.25;
-const BUILD_ID = 'v33';
+const BUILD_ID = 'v34';
 
 const COLORS = [
   { name: 'red', rgb: [220, 40, 40] },
@@ -142,6 +142,13 @@ let scanButton = { x: 0, y: 0, w: 0, h: 0 };
 let introVisible = true;
 let introButton = { x: 0, y: 0, w: 0, h: 0 };
 
+// Shown every time a colour challenge is due, just before its 30s timer
+// starts. The host raises it for everyone; each phone dismisses its own
+// sheet with OK, and the host starts the countdown when its own OK lands.
+let preChallengeVisible = false;
+let preChallengeDismissed = false;
+let preChallengeButton = { x: 0, y: 0, w: 0, h: 0 };
+
 function setup() {
   createCanvas(windowWidth, windowHeight);
   // Our p5 callbacks are declared in sketch.js before setup runs and all
@@ -197,6 +204,7 @@ function draw() {
   pop();
   drawHud();
   if (introVisible) drawIntro();
+  else if (preChallengeVisible) drawPreChallenge();
   networkTick();
 }
 
@@ -405,7 +413,10 @@ function drawHud() {
   text('fps: ' + frameRate().toFixed(0) + '  build: ' + BUILD_ID, 12, height - 8);
 }
 
-function drawIntro() {
+// Shared dark instruction sheet: centred rows of text, an optional
+// highlighted final line, then an OK button. Returns the button rect so
+// callers can hit-test their own overlay.
+function drawInstructionSheet(lines, accentText) {
   // Dark translucent sheet over the live world; all text centred.
   noStroke();
   fill(0, 0, 0, 190);
@@ -414,14 +425,9 @@ function drawIntro() {
   textAlign(CENTER, CENTER);
   fill(255, 255, 255);
 
-  const lines = [
-    '1. To add: double tap',
-    '2. Haters will infect your followers.',
-    '3. You may only populate your own region.',
-  ];
-
   const lineH = 34;
-  const blockH = lines.length * lineH + 52;
+  const accentGap = 16;
+  const blockH = lines.length * lineH + (accentText ? 52 : accentGap);
   const startY = max(24, height / 2 - blockH / 2 - 20);
 
   for (let i = 0; i < lines.length; i++) {
@@ -430,35 +436,49 @@ function drawIntro() {
     text(lines[i], width / 2, startY + i * lineH);
   }
 
-  const goalY = startY + lines.length * lineH + 16;
-  textStyle(BOLD);
-  textSize(fitTextSize('GOAL: gain more followers than your friends.', width - 40, 22));
-  fill(255, 232, 120);
-  text('GOAL: gain more followers than your friends.', width / 2, goalY);
-  textStyle(NORMAL);
-  fill(255, 255, 255);
+  const accentY = startY + lines.length * lineH + accentGap;
+  if (accentText) {
+    textStyle(BOLD);
+    textSize(fitTextSize(accentText, width - 40, 22));
+    fill(255, 232, 120);
+    text(accentText, width / 2, accentY);
+    textStyle(NORMAL);
+    fill(255, 255, 255);
+  }
 
   const bw = min(width - 80, 220);
   const bh = 54;
-  introButton = {
+  const button = {
     x: (width - bw) / 2,
-    y: goalY + 44,
+    y: accentY + 44,
     w: bw,
     h: bh,
   };
 
   fill(40, 160, 90);
-  rect(introButton.x, introButton.y, introButton.w, introButton.h, 12);
+  rect(button.x, button.y, button.w, button.h, 12);
   fill(255, 255, 255);
   textStyle(BOLD);
   textSize(22);
-  text('OK', width / 2, introButton.y + bh / 2);
+  text('OK', width / 2, button.y + bh / 2);
   textStyle(NORMAL);
+  return button;
 }
 
-function hitIntroButton(mx, my) {
-  return mx >= introButton.x && mx <= introButton.x + introButton.w &&
-         my >= introButton.y && my <= introButton.y + introButton.h;
+function hitButton(button, mx, my) {
+  return mx >= button.x && mx <= button.x + button.w &&
+         my >= button.y && my <= button.y + button.h;
+}
+
+function drawIntro() {
+  introButton = drawInstructionSheet(
+    [
+      '1. To add: double tap',
+      '2. Haters will infect your followers.',
+      '3. You may only populate your own region.',
+    ],
+    'GOAL: gain more followers than your friends.'
+  );
 }
 
 function dismissIntro() {
@@ -468,6 +488,47 @@ function dismissIntro() {
   lastTapTime = 0;
   if (isHost) {
     challenge.nextAt = millis() + FIRST_CHALLENGE_DELAY_MS;
+    broadcastStateNow();
+  }
+}
+
+function drawPreChallenge() {
+  preChallengeButton = drawInstructionSheet(
+    [
+      '1. Find a color anywhere in the room in 30 seconds.',
+      "2. Click 'scan' once you do.",
+      '3. Clear all haters and continue gaining followers.',
+    ],
+    null
+  );
+}
+
+function hitPreChallengeButton(mx, my) {
+  return hitButton(preChallengeButton, mx, my);
+}
+
+// Host: raise the briefing and freeze the challenge timer until OK.
+function startPreChallenge() {
+  preChallengeVisible = true;
+  preChallengeDismissed = false;
+  challenge.active = false;
+  challenge.remainingMs = 0;
+  broadcastStateNow();
+}
+
+// Host OK starts the actual 30s countdown; clients only hide their sheet
+// and wait for the host's active state.
+function dismissPreChallenge() {
+  if (!preChallengeVisible) return;
+  preChallengeVisible = false;
+  preChallengeDismissed = true;
+  lastTapTime = 0;
+  if (isHost) {
+    const c = COLORS[Math.floor(random(COLORS.length))];
+    challenge.active = true;
+    challenge.name = c.name;
+    challenge.rgb = c.rgb;
+    challenge.remainingMs = COLOR_CHALLENGE_DURATION_SEC * 1000;
     broadcastStateNow();
   }
 }
@@ -494,9 +555,14 @@ function connectionLabel() {
 // ---------- input ----------
 
 function mousePressed() {
-  // While the instructions are up, the only live control is OK.
+  // While an instruction sheet is up, the only live control is its OK.
   if (introVisible) {
-    if (hitIntroButton(mouseX, mouseY)) dismissIntro();
+    if (hitButton(introButton, mouseX, mouseY)) dismissIntro();
+    return false;
+  }
+
+  if (preChallengeVisible) {
+    if (hitPreChallengeButton(mouseX, mouseY)) dismissPreChallenge();
     return false;
   }
 
@@ -546,7 +612,7 @@ function mousePressed() {
 }
 
 function mouseDragged() {
-  if (introVisible) return false;
+  if (introVisible || preChallengeVisible) return false;
 
   if (touches.length >= 2 || pinching) {
     handlePinch();
@@ -576,7 +642,7 @@ function mouseReleased() {
 }
 
 function mouseWheel(event) {
-  if (introVisible) return false;
+  if (introVisible || preChallengeVisible) return false;
 
   view.zoom = constrain(view.zoom * (1 - event.delta * 0.001), MIN_ZOOM, MAX_ZOOM);
   clampView();
@@ -777,6 +843,8 @@ function becomeHost(id) {
     clearMap(playerTilt);
     clearMap(playerLastSeen);
     connections = [];
+    preChallengeVisible = false;
+    preChallengeDismissed = false;
     challenge.nextAt = introVisible ? 0 : millis() + FIRST_CHALLENGE_DELAY_MS;
     centerOnRegion(0);
   }
@@ -863,6 +931,8 @@ function goSolo() {
   playerRegions[localId] = 0;
   entities = [];
   if (!viewInitialized) centerOnRegion(0);
+  preChallengeVisible = false;
+  preChallengeDismissed = false;
   challenge.nextAt = introVisible ? 0 : millis() + FIRST_CHALLENGE_DELAY_MS;
   destroyPeer();
 }
@@ -1021,6 +1091,7 @@ function hostState() {
       name: challenge.name,
       rgb: challenge.rgb,
       remainingMs: challenge.remainingMs,
+      preChallenge: preChallengeVisible,
       wipeCount: wipeCount,
     },
     regions: playerRegions,
@@ -1078,6 +1149,15 @@ function applyState(state, snap) {
   challenge.name = state.challenge.name;
   challenge.rgb = state.challenge.rgb;
   challenge.remainingMs = state.challenge.remainingMs;
+
+  // Mirror the host's pre-challenge briefing. A client that already
+  // pressed OK keeps its local sheet hidden until the next challenge.
+  if (state.challenge.preChallenge && !challenge.active) {
+    if (!preChallengeDismissed) preChallengeVisible = true;
+  } else {
+    preChallengeVisible = false;
+    preChallengeDismissed = false;
+  }
 
   // Keep a local message alive even when the host has nothing to say.
   if (state.messageRemainingMs > 0) {
@@ -1374,12 +1454,15 @@ function updateChallenge(now) {
     return;
   }
 
+  // A pending pre-challenge briefing freezes the next challenge until the
+  // host presses OK; nextAt stays 0 while it is up.
+  if (preChallengeVisible) return;
+
   if (now >= challenge.nextAt && challenge.nextAt !== 0) {
-    const c = COLORS[Math.floor(random(COLORS.length))];
-    challenge.active = true;
-    challenge.name = c.name;
-    challenge.rgb = c.rgb;
-    challenge.remainingMs = COLOR_CHALLENGE_DURATION_SEC * 1000;
+    // Show the how-to-scan sheet first. Its OK picks the colour and
+    // starts the real 30s countdown.
+    challenge.nextAt = 0;
+    startPreChallenge();
   }
 }
 

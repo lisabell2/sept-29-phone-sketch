@@ -454,3 +454,10 @@ Scope delivered, per request: all 4 users add + remove sprites in only their own
 - `becomeHost()` and `goSolo()` no longer start the first challenge on their own while the overlay is up: they leave `nextAt = 0` (paused), or schedule 30s out if the intro was already dismissed. With `nextAt = 0`, `updateChallenge()` never fires, so the first colour challenge can only begin 30s after OK.
 - `BUILD_ID` → `'v33'`, `index.html` → `sketch.js?v=33`, bumped together.
 
+### Pre-Challenge Briefing (v34)
+- Every colour challenge now opens with a second full-screen sheet before its timer starts: `1. Find a color anywhere in the room in 30 seconds.`, `2. Click 'scan' once you do.`, `3. Clear all haters and continue gaining followers.`, plus an `OK` button.
+- When the host's challenge timer elapses it raises the briefing instead of starting the countdown (`challenge.nextAt = 0`, `preChallengeVisible = true`) and broadcasts it. Clients mirror the flag in `STATE`, so every phone shows the sheet.
+- On the host, pressing OK picks the colour and starts the real 30s challenge. On a client, OK only hides that phone's sheet; the host still owns the countdown. Each phone keeps its sheet dismissed until the next challenge, even across state updates.
+- Drag/pinch/zoom and double-tap spawning stay blocked while either instruction sheet is visible. `becomeHost()`/`goSolo()` clear any stale briefing state.
+- `BUILD_ID` → `'v34'`, `index.html` → `sketch.js?v=34`, bumped together.
+
