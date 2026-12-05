@@ -448,3 +448,9 @@ Scope delivered, per request: all 4 users add + remove sprites in only their own
 - p5-phone's one-time warning "Assign touch/mouse handlers before lockGestures()" is suppressed. Our p5 callbacks are declared before `setup()` and all `return false`, so the library's gesture wrapper is applied correctly and only the warning was noise.
 - Neither change affects networking. `BUILD_ID` → `'v32'`, `index.html` → `sketch.js?v=32`, bumped together.
 
+### Intro Instructions (v33)
+- On entry every device now shows a full-screen dark translucent overlay with centred instructions: `1. To add: double tap`, `2. Haters will infect your followers.`, `3. You may only populate your own region.`, then `GOAL: gain more followers than your friends.` and an `OK` button.
+- While the overlay is visible, drag/pinch/zoom and double-tap spawning are blocked. Pressing `OK` hides it, clears the pending tap so the OK press cannot count toward a double tap, and — when this device is host — sets `challenge.nextAt = millis() + FIRST_CHALLENGE_DELAY_MS` and broadcasts immediately.
+- `becomeHost()` and `goSolo()` no longer start the first challenge on their own while the overlay is up: they leave `nextAt = 0` (paused), or schedule 30s out if the intro was already dismissed. With `nextAt = 0`, `updateChallenge()` never fires, so the first colour challenge can only begin 30s after OK.
+- `BUILD_ID` → `'v33'`, `index.html` → `sketch.js?v=33`, bumped together.
+

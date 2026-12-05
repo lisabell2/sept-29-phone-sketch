@@ -59,7 +59,7 @@ const LOOK_COUNT = 3;
 // A spawned heart reveals as one of LOOK_COUNT + 1 outcomes: one of the
 // positive profiles, or the hater. 0.25 = a 1-in-4 chance.
 const HATER_SPAWN_CHANCE = 0.25;
-const BUILD_ID = 'v32';
+const BUILD_ID = 'v33';
 
 const COLORS = [
   { name: 'red', rgb: [220, 40, 40] },
@@ -136,6 +136,12 @@ let message = '';
 let messageRemainingMs = 0;
 let scanButton = { x: 0, y: 0, w: 0, h: 0 };
 
+// Full-screen instructions shown on entry. The world keeps networking
+// behind it, but the first colour challenge is held at nextAt = 0 until
+// the player presses OK.
+let introVisible = true;
+let introButton = { x: 0, y: 0, w: 0, h: 0 };
+
 function setup() {
   createCanvas(windowWidth, windowHeight);
   // Our p5 callbacks are declared in sketch.js before setup runs and all
@@ -190,6 +196,7 @@ function draw() {
   drawWorld();
   pop();
   drawHud();
+  if (introVisible) drawIntro();
   networkTick();
 }
 
@@ -398,6 +405,73 @@ function drawHud() {
   text('fps: ' + frameRate().toFixed(0) + '  build: ' + BUILD_ID, 12, height - 8);
 }
 
+function drawIntro() {
+  // Dark translucent sheet over the live world; all text centred.
+  noStroke();
+  fill(0, 0, 0, 190);
+  rect(0, 0, width, height);
+
+  textAlign(CENTER, CENTER);
+  fill(255, 255, 255);
+
+  const lines = [
+    '1. To add: double tap',
+    '2. Haters will infect your followers.',
+    '3. You may only populate your own region.',
+  ];
+
+  const lineH = 34;
+  const blockH = lines.length * lineH + 52;
+  const startY = max(24, height / 2 - blockH / 2 - 20);
+
+  for (let i = 0; i < lines.length; i++) {
+    // Shrink only if a line would overflow a narrow phone.
+    textSize(fitTextSize(lines[i], width - 40, 20));
+    text(lines[i], width / 2, startY + i * lineH);
+  }
+
+  const goalY = startY + lines.length * lineH + 16;
+  textStyle(BOLD);
+  textSize(fitTextSize('GOAL: gain more followers than your friends.', width - 40, 22));
+  fill(255, 232, 120);
+  text('GOAL: gain more followers than your friends.', width / 2, goalY);
+  textStyle(NORMAL);
+  fill(255, 255, 255);
+
+  const bw = min(width - 80, 220);
+  const bh = 54;
+  introButton = {
+    x: (width - bw) / 2,
+    y: goalY + 44,
+    w: bw,
+    h: bh,
+  };
+
+  fill(40, 160, 90);
+  rect(introButton.x, introButton.y, introButton.w, introButton.h, 12);
+  fill(255, 255, 255);
+  textStyle(BOLD);
+  textSize(22);
+  text('OK', width / 2, introButton.y + bh / 2);
+  textStyle(NORMAL);
+}
+
+function hitIntroButton(mx, my) {
+  return mx >= introButton.x && mx <= introButton.x + introButton.w &&
+         my >= introButton.y && my <= introButton.y + introButton.h;
+}
+
+function dismissIntro() {
+  if (!introVisible) return;
+  introVisible = false;
+  // The OK tap must not be mistaken for the first half of a double tap.
+  lastTapTime = 0;
+  if (isHost) {
+    challenge.nextAt = millis() + FIRST_CHALLENGE_DELAY_MS;
+    broadcastStateNow();
+  }
+}
+
 function haterCount() {
   let n = 0;
   for (const e of entities) {
@@ -420,6 +494,12 @@ function connectionLabel() {
 // ---------- input ----------
 
 function mousePressed() {
+  // While the instructions are up, the only live control is OK.
+  if (introVisible) {
+    if (hitIntroButton(mouseX, mouseY)) dismissIntro();
+    return false;
+  }
+
   ensureCamera();
 
   if (challenge.active && hitScanButton(mouseX, mouseY)) {
@@ -466,6 +546,8 @@ function mousePressed() {
 }
 
 function mouseDragged() {
+  if (introVisible) return false;
+
   if (touches.length >= 2 || pinching) {
     handlePinch();
     return false;
@@ -494,6 +576,8 @@ function mouseReleased() {
 }
 
 function mouseWheel(event) {
+  if (introVisible) return false;
+
   view.zoom = constrain(view.zoom * (1 - event.delta * 0.001), MIN_ZOOM, MAX_ZOOM);
   clampView();
   return false;
@@ -693,7 +777,7 @@ function becomeHost(id) {
     clearMap(playerTilt);
     clearMap(playerLastSeen);
     connections = [];
-    challenge.nextAt = millis() + FIRST_CHALLENGE_DELAY_MS;
+    challenge.nextAt = introVisible ? 0 : millis() + FIRST_CHALLENGE_DELAY_MS;
     centerOnRegion(0);
   }
   playerRegions[id] = 0;
@@ -779,7 +863,7 @@ function goSolo() {
   playerRegions[localId] = 0;
   entities = [];
   if (!viewInitialized) centerOnRegion(0);
-  challenge.nextAt = millis() + FIRST_CHALLENGE_DELAY_MS;
+  challenge.nextAt = introVisible ? 0 : millis() + FIRST_CHALLENGE_DELAY_MS;
   destroyPeer();
 }
 
