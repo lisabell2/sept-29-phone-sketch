@@ -461,3 +461,9 @@ Scope delivered, per request: all 4 users add + remove sprites in only their own
 - Drag/pinch/zoom and double-tap spawning stay blocked while either instruction sheet is visible. `becomeHost()`/`goSolo()` clear any stale briefing state.
 - `BUILD_ID` → `'v34'`, `index.html` → `sketch.js?v=34`, bumped together.
 
+### Per-Region Positive Count (v35)
+- Each of the four region squares now shows a live count in its top-left corner: healthy, revealed positive profiles physically inside that quadrant.
+- `positiveCountInRegion(r)` filters to `type === 'character'`, excludes `isHeart` (a heart may still reveal as a hater, so counting it would leak the roll) and excludes `infected` profiles until a successful colour scan cures them. The count updates every frame from the same entity list the host broadcasts, so it is real-time on every phone.
+- The readout is drawn in world space at `14 / view.zoom`, so it stays small and constant on screen at any zoom, with a chip matching the region label colours.
+- `BUILD_ID` → `'v35'`, `index.html` → `sketch.js?v=35`, bumped together.
+

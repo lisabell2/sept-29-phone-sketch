@@ -59,7 +59,7 @@ const LOOK_COUNT = 3;
 // A spawned heart reveals as one of LOOK_COUNT + 1 outcomes: one of the
 // positive profiles, or the hater. 0.25 = a 1-in-4 chance.
 const HATER_SPAWN_CHANCE = 0.25;
-const BUILD_ID = 'v34';
+const BUILD_ID = 'v35';
 
 const COLORS = [
   { name: 'red', rgb: [220, 40, 40] },
@@ -261,7 +261,35 @@ function drawRegions() {
     fill(255);
     textAlign(CENTER, CENTER);
     text(label, lx + tw / 2, ly + th / 2);
+
+    // Live count of healthy, revealed positive profiles in this square.
+    // Hearts are excluded (they could still be a hater) and infected
+    // profiles are excluded until a successful scan cures them.
+    const countLabel = String(positiveCountInRegion(r));
+    const cs = 14 / view.zoom;
+    const cp = 6 / view.zoom;
+    textSize(cs);
+    textAlign(LEFT, TOP);
+    const cw = textWidth(countLabel) + cp * 2;
+    const ch = cs + cp * 2;
+    const cx = b.x + 10 / view.zoom;
+    const cy = b.y + 10 / view.zoom;
+
+    noStroke();
+    fill(mine ? color(40, 90, 200, 220) : color(0, 0, 0, 150));
+    rect(cx, cy, cw, ch, 6 / view.zoom);
+    fill(255);
+    text(countLabel, cx + cp, cy + cp);
   }
+}
+
+function positiveCountInRegion(r) {
+  let n = 0;
+  for (const e of entities) {
+    if (e.type !== 'character' || e.isHeart || e.infected) continue;
+    if (regionAt(e.x, e.y) === r) n++;
+  }
+  return n;
 }
 
 function regionBounds(r) {
