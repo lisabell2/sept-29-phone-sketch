@@ -472,3 +472,8 @@ Scope delivered, per request: all 4 users add + remove sprites in only their own
 - Infected profiles were already excluded from the count, so infection immediately decrements the displayed total; curing them with a successful colour scan adds them back. No other logic changed.
 - `BUILD_ID` → `'v36'`, `index.html` → `sketch.js?v=36`, bumped together.
 
+### Haters Never Count (v37)
+- Made the follower rule explicit in `isPositiveProfile(e)`: only a revealed positive profile (`type === 'character'`, `!isHeart`) that is not `infected` counts toward a region total.
+- Haters are excluded whether revealed or still disguised as hearts, and unrevealed hearts are excluded because they may still roll as a hater. Infected positives remain subtracted until cured.
+- No layout change: counts stay in the top-right corner. `BUILD_ID` → `'v37'`, `index.html` → `sketch.js?v=37`, bumped together.
+

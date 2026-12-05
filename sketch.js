@@ -59,7 +59,7 @@ const LOOK_COUNT = 3;
 // A spawned heart reveals as one of LOOK_COUNT + 1 outcomes: one of the
 // positive profiles, or the hater. 0.25 = a 1-in-4 chance.
 const HATER_SPAWN_CHANCE = 0.25;
-const BUILD_ID = 'v36';
+const BUILD_ID = 'v37';
 
 const COLORS = [
   { name: 'red', rgb: [220, 40, 40] },
@@ -286,10 +286,18 @@ function drawRegions() {
 function positiveCountInRegion(r) {
   let n = 0;
   for (const e of entities) {
-    if (e.type !== 'character' || e.isHeart || e.infected) continue;
+    if (!isPositiveProfile(e)) continue;
     if (regionAt(e.x, e.y) === r) n++;
   }
   return n;
+}
+
+// A follower is a revealed positive profile that is not infected. Haters —
+// both revealed ones and ones still disguised as hearts — never count, and
+// an unrevealed heart is excluded because it might still turn out to be a
+// hater.
+function isPositiveProfile(e) {
+  return e.type === 'character' && !e.isHeart && !e.infected;
 }
 
 function regionBounds(r) {
