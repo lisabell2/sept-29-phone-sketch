@@ -484,3 +484,9 @@ Scope delivered, per request: all 4 users add + remove sprites in only their own
 - Counts come from `positiveCountInRegion()`, so haters, hearts, and infected profiles are excluded exactly as before.
 - `BUILD_ID` → `'v38'`, `index.html` → `sketch.js?v=38`, bumped together.
 
+### Pre-Challenge Briefing Only Once (v39)
+- The colour-challenge instructions now appear only before the **first** challenge of a world. A host-side `preChallengeShown` flag is set when the sheet is raised; later `updateChallenge()` ticks call `startChallengeNow()` directly, so the 30s countdown begins with no second OK screen.
+- Extracted `startChallengeNow()` so both the briefing's OK button and subsequent automatic starts pick the colour and start the timer the same way.
+- A fresh host world (`becomeHost()` / `goSolo()`) resets `preChallengeShown`, so a brand-new game still gets the briefing once.
+- `BUILD_ID` → `'v39'`, `index.html` → `sketch.js?v=39`, bumped together.
+

@@ -60,7 +60,7 @@ const LOOK_COUNT = 3;
 // positive profiles, or the hater. 0.25 = a 1-in-4 chance.
 const HATER_SPAWN_CHANCE = 0.25;
 const LEADER_BANNER_HEIGHT = 44;
-const BUILD_ID = 'v38';
+const BUILD_ID = 'v39';
 
 const COLORS = [
   { name: 'red', rgb: [220, 40, 40] },
@@ -144,11 +144,13 @@ let scanButton = { x: 0, y: 0, w: 0, h: 0 };
 let introVisible = true;
 let introButton = { x: 0, y: 0, w: 0, h: 0 };
 
-// Shown every time a colour challenge is due, just before its 30s timer
-// starts. The host raises it for everyone; each phone dismisses its own
-// sheet with OK, and the host starts the countdown when its own OK lands.
+// Shown once before the first colour challenge of a world. The host raises
+// it for everyone; each phone dismisses its own sheet with OK, and the host
+// starts the countdown when its own OK lands. Later challenges start
+// directly without another briefing.
 let preChallengeVisible = false;
 let preChallengeDismissed = false;
+let preChallengeShown = false;
 let preChallengeButton = { x: 0, y: 0, w: 0, h: 0 };
 
 function setup() {
@@ -626,12 +628,23 @@ function hitPreChallengeButton(mx, my) {
   return hitButton(preChallengeButton, mx, my);
 }
 
-// Host: raise the briefing and freeze the challenge timer until OK.
+// Host: raise the briefing and freeze the challenge timer until OK. This is
+// only called for the first challenge of the world.
 function startPreChallenge() {
+  preChallengeShown = true;
   preChallengeVisible = true;
   preChallengeDismissed = false;
   challenge.active = false;
   challenge.remainingMs = 0;
+  broadcastStateNow();
+}
+
+function startChallengeNow() {
+  const c = COLORS[Math.floor(random(COLORS.length))];
+  challenge.active = true;
+  challenge.name = c.name;
+  challenge.rgb = c.rgb;
+  challenge.remainingMs = COLOR_CHALLENGE_DURATION_SEC * 1000;
   broadcastStateNow();
 }
 
@@ -642,14 +655,7 @@ function dismissPreChallenge() {
   preChallengeVisible = false;
   preChallengeDismissed = true;
   lastTapTime = 0;
-  if (isHost) {
-    const c = COLORS[Math.floor(random(COLORS.length))];
-    challenge.active = true;
-    challenge.name = c.name;
-    challenge.rgb = c.rgb;
-    challenge.remainingMs = COLOR_CHALLENGE_DURATION_SEC * 1000;
-    broadcastStateNow();
-  }
+  if (isHost) startChallengeNow();
 }
 
 function haterCount() {
@@ -964,6 +970,7 @@ function becomeHost(id) {
     connections = [];
     preChallengeVisible = false;
     preChallengeDismissed = false;
+    preChallengeShown = false;
     challenge.nextAt = introVisible ? 0 : millis() + FIRST_CHALLENGE_DELAY_MS;
     centerOnRegion(0);
   }
@@ -1052,6 +1059,7 @@ function goSolo() {
   if (!viewInitialized) centerOnRegion(0);
   preChallengeVisible = false;
   preChallengeDismissed = false;
+  preChallengeShown = false;
   challenge.nextAt = introVisible ? 0 : millis() + FIRST_CHALLENGE_DELAY_MS;
   destroyPeer();
 }
@@ -1578,10 +1586,12 @@ function updateChallenge(now) {
   if (preChallengeVisible) return;
 
   if (now >= challenge.nextAt && challenge.nextAt !== 0) {
-    // Show the how-to-scan sheet first. Its OK picks the colour and
-    // starts the real 30s countdown.
     challenge.nextAt = 0;
-    startPreChallenge();
+    // The how-to-scan sheet appears only before the first challenge. Its
+    // OK picks the colour and starts the real 30s countdown; every later
+    // challenge starts immediately.
+    if (preChallengeShown) startChallengeNow();
+    else startPreChallenge();
   }
 }
 
