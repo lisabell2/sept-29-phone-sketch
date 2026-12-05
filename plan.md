@@ -467,3 +467,8 @@ Scope delivered, per request: all 4 users add + remove sprites in only their own
 - The readout is drawn in world space at `14 / view.zoom`, so it stays small and constant on screen at any zoom, with a chip matching the region label colours.
 - `BUILD_ID` → `'v35'`, `index.html` → `sketch.js?v=35`, bumped together.
 
+### Count Moved To Top-Right (v36)
+- The per-region positive count now sits in the top-right corner of each square instead of the top-left.
+- Infected profiles were already excluded from the count, so infection immediately decrements the displayed total; curing them with a successful colour scan adds them back. No other logic changed.
+- `BUILD_ID` → `'v36'`, `index.html` → `sketch.js?v=36`, bumped together.
+

@@ -59,7 +59,7 @@ const LOOK_COUNT = 3;
 // A spawned heart reveals as one of LOOK_COUNT + 1 outcomes: one of the
 // positive profiles, or the hater. 0.25 = a 1-in-4 chance.
 const HATER_SPAWN_CHANCE = 0.25;
-const BUILD_ID = 'v35';
+const BUILD_ID = 'v36';
 
 const COLORS = [
   { name: 'red', rgb: [220, 40, 40] },
@@ -272,7 +272,7 @@ function drawRegions() {
     textAlign(LEFT, TOP);
     const cw = textWidth(countLabel) + cp * 2;
     const ch = cs + cp * 2;
-    const cx = b.x + 10 / view.zoom;
+    const cx = b.x + halfW - 10 / view.zoom - cw;
     const cy = b.y + 10 / view.zoom;
 
     noStroke();
